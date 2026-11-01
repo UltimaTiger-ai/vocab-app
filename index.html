@@ -127,9 +127,9 @@
     <div class="deck-header">
       <select id="deck-select" onchange="changeCurrentDeck()"></select>
     </div>
-    <div style="display: flex; gap: 8px; margin-bottom: 15px;">
-      <input type="text" id="new-deck-name" placeholder="新單字庫名稱" style="margin-top:0;">
-      <button onclick="createDeck()" style="width: auto; margin-top:0; white-space: nowrap;">新增</button>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <h2 style="margin: 0;">➕ 新增單字至「<span id="current-deck-title"></span>」</h2>
+      <button type="button" class="btn-secondary" style="width: auto; padding: 4px 10px; font-size: 12px; margin-top:0;" onclick="renameCurrentDeck()">✏️ 重新命名單字庫</button>
     </div>
 
     <hr style="border:0; border-top:1px solid var(--border-color); margin: 15px 0;">
@@ -521,7 +521,20 @@
       return str.replace(/\[.*?\]|［.*?］|\(.*?\)|（.*?）|【.*?】/g, '').trim();
     }
 
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    // 升級版 Service Worker 註冊：當有新版部署上 GitHub 時自動更新快取並重載
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        reg.onupdatefound = () => {
+          const installingWorker = reg.installing;
+          installingWorker.onstatechange = () => {
+            if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              console.log('新版本已發布，準備自動更新...');
+              window.location.reload();
+            }
+          };
+        };
+      }).catch(err => console.error('Service Worker 註冊失敗:', err));
+    }
 
     let decks = JSON.parse(localStorage.getItem('vocab_decks') || JSON.stringify([{ id: 'default_1', name: '預設單字庫', words: [], history: [] }]));
     let currentDeckId = localStorage.getItem('vocab_current_deck') || decks[0].id;
@@ -612,7 +625,7 @@
     }
 
     function updateAppVersion() {
-      const verStr = "Ver: 2026.10.31-1020";
+      const verStr = "Ver: 2026.11.01-2110";
       const verElem = document.getElementById('app-version');
       if (verElem) verElem.innerText = verStr;
     }
@@ -956,6 +969,43 @@
     }
 
     function deleteWord(index) { getCurrentDeck().words.splice(index, 1); saveData(); }
+
+	function renameCurrentDeck() {
+      const deck = getCurrentDeck();
+      const newName = prompt("請輸入新的單字庫名稱：", deck.name);
+      if (newName !== null && newName.trim() !== "") {
+        deck.name = newName.trim();
+        saveData();
+        alert("✅ 單字庫重新命名成功！");
+      }
+    }
+
+    function editWord(index) {
+      const deck = getCurrentDeck();
+      const item = deck.words[index];
+      if (!item) return;
+
+      const newQ = prompt("請修改【題目】：", item.question);
+      if (newQ === null) return; // 使用者按取消
+
+      const newAns1 = prompt("請修改【答案一 (主要答案/純假名)】：", item.ans1);
+      if (newAns1 === null) return;
+
+      const newAns2 = prompt("請修改【答案二 (漢字寫法/備用答案，可留空)】：", item.ans2 || "");
+      if (newAns2 === null) return;
+
+      if (newQ.trim() === "" || newAns1.trim() === "") {
+        return alert("❌ 題目與答案一不能為空白！");
+      }
+
+      // 更新資料
+      item.question = newQ.trim();
+      item.ans1 = newAns1.trim();
+      item.ans2 = newAns2.trim();
+      
+      saveData();
+      alert("✅ 單字修改成功！");
+    }
 
     let currentUtterance = null;
     function speakText(text, lang = 'zh-TW') {
@@ -1566,12 +1616,15 @@ explanation 欄位必須嚴格使用 **條列式（Markdown 項目符號）** �
       const deck = getCurrentDeck();
       document.getElementById('current-deck-title').innerText = deck.name;
       document.getElementById('word-count').innerText = deck.words.length;
+      
+      // 升級單字清單渲染：加入 ✏️ 編輯按鈕
       document.getElementById('word-list').innerHTML = deck.words.length === 0 ? '<p style="color:var(--subtext-color);">此單字庫尚無單字。</p>' : deck.words.map((item, index) => `
         <div class="word-item">
-          <div><strong>${escapeHtml(item.question)}</strong> <span style="color:var(--subtext-color);">(${escapeHtml(item.ans1)})</span></div>
+          <div><strong>${escapeHtml(item.question)}</strong> <span style="color:var(--subtext-color);">(${escapeHtml(item.ans1)}${item.ans2 ? ' / ' + escapeHtml(item.ans2) : ''})</span></div>
           <div style="display:flex; gap:4px;">
-            <button class="btn-secondary" style="width:auto; padding:5px 8px; margin:0;" onclick="playWordAudio(${index}, 'ans1')">🔊</button>
-            <button class="btn-danger" style="width:auto; padding:5px 8px; margin:0;" onclick="deleteWord(${index})">刪除</button>
+            <button class="btn-secondary" style="width:auto; padding:5px 8px; margin:0;" onclick="playWordAudio(${index}, 'ans1')" title="聽發音">🔊</button>
+            <button class="btn-warning" style="width:auto; padding:5px 8px; margin:0; color:#333;" onclick="editWord(${index})" title="編輯單字">✏️</button>
+            <button class="btn-danger" style="width:auto; padding:5px 8px; margin:0;" onclick="deleteWord(${index})" title="刪除單字">🗑️</button>
           </div>
         </div>
       `).join('');

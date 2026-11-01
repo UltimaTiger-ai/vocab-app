@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocab-v2026.09.20-2330'; // 建議每次重大更新時順便改這裡的時間戳記
+const CACHE_NAME = 'vocab-app-v20261101-2110';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting(); // 跳過等待，強制安裝新版
