@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocab-app-v20261101-2110';
+const CACHE_NAME = 'vocab-app-v2026.12.20-1056';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting(); // 跳過等待，強制安裝新版
@@ -54,5 +54,11 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse || fetchPromise;
       })
     );
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
   }
 });

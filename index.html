@@ -603,6 +603,76 @@
       renderSettingsRules();
     };
 
+	// 主動觸發 Service Worker 檢查更新並重載
+    async function checkAndRefreshAppVersion() {
+      const statusSpan = document.querySelector('#sw-status span');
+      const oldText = statusSpan ? statusSpan.innerText : '';
+      if (statusSpan) statusSpan.innerText = '🔄 正在檢查最新版本...';
+
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update();
+            // 如果有等待中的新版 SW，通知它立刻接管
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('SW 更新檢查失敗:', e);
+      }
+
+      // 加上時間戳記繞過瀏覽器/CDN 頁面快取
+      const url = new URL(window.location.href);
+      url.searchParams.set('_r', Date.now());
+      window.location.replace(url.toString());
+    }
+
+    // 頁面在最頂端時，往下拉超過門檻就觸發更新
+    (function setupPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const threshold = 110; // 下拉距離門檻 (px)
+
+      document.addEventListener('touchstart', (e) => {
+        if (window.scrollY <= 0 && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        } else {
+          pulling = false;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const deltaY = e.touches[0].clientY - startY;
+        if (deltaY > 20 && window.scrollY <= 0) {
+          const statusSpan = document.querySelector('#sw-status span');
+          if (statusSpan) {
+            statusSpan.innerText = deltaY >= threshold
+              ? '⬆️ 放開即可檢查並更新版本'
+              : '⬇️ 繼續下拉以更新版本...';
+          }
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!pulling) return;
+        const endY = e.changedTouches[0].clientY;
+        const deltaY = endY - startY;
+        pulling = false;
+
+        if (deltaY >= threshold && window.scrollY <= 0) {
+          checkAndRefreshAppVersion();
+        } else {
+          const statusSpan = document.querySelector('#sw-status span');
+          if (statusSpan) statusSpan.innerText = '✅ App 已就緒！資料 100% 存於本機';
+        }
+      }, { passive: true });
+    })();
+
     function applyTheme(theme) {
       if (theme === 'dark') {
         document.body.classList.add('dark-mode');
