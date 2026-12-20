@@ -127,6 +127,10 @@
     <div class="deck-header">
       <select id="deck-select" onchange="changeCurrentDeck()"></select>
     </div>
+    <div style="display: flex; gap: 8px; margin-bottom: 15px;">
+      <input type="text" id="new-deck-name" placeholder="新單字庫名稱 (例如: N3 動詞)" style="margin-top:0;">
+      <button type="button" onclick="createDeck()" style="width: auto; margin-top:0; white-space: nowrap;">新增單字庫</button>
+    </div>
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
       <h2 style="margin: 0;">➕ 新增單字至「<span id="current-deck-title"></span>」</h2>
       <button type="button" class="btn-secondary" style="width: auto; padding: 4px 10px; font-size: 12px; margin-top:0;" onclick="renameCurrentDeck()">✏️ 重新命名單字庫</button>
@@ -625,7 +629,7 @@
     }
 
     function updateAppVersion() {
-      const verStr = "Ver: 2026.11.01-2110";
+      const verStr = "Ver: 2026.12.20-1056";
       const verElem = document.getElementById('app-version');
       if (verElem) verElem.innerText = verStr;
     }
@@ -881,12 +885,14 @@
     function getCurrentGrammarDeck() { return grammarDecks.find(g => g.id === currentGrammarDeckId) || grammarDecks[0]; }
 
     function createDeck() {
-      const name = document.getElementById('new-deck-name').value.trim();
+      const input = document.getElementById('new-deck-name');
+      const name = input ? input.value.trim() : '';
       if (!name) return alert('請輸入單字庫名稱！');
       decks.push({ id: 'deck_' + Date.now(), name: name, words: [], history: [] });
       currentDeckId = decks[decks.length - 1].id;
-      document.getElementById('new-deck-name').value = '';
+      input.value = '';
       saveData();
+      alert(`✅ 已建立單字庫「${name}」！`);
     }
 
     function changeCurrentDeck() {
